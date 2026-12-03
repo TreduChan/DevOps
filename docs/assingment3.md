@@ -15,16 +15,35 @@ docker build -t treduchan/hotel-app:latest .
 docker push treduchan/hotel-app:latest
 ```
 
-##  Pull and Copy
+## Pull, Edit and Push Back
+
+1. Pull the image and run it, then open http://localhost:5173
 
 ```bash
-docker pull treduchan/hotel-app:latest
+docker pull treduchan/hotel-frontend:latest
 
-docker create --name frontend_temp_container treduchan/hotel-frontend:latest
+docker run -d --name frontend_demo -p 5173:5173 treduchan/hotel-frontend:latest
+```
 
-docker cp frontend_temp_container:/app/frontend/src/views ./views
+2. Copy the view files out
 
-docker commit frontend_temp_container treduchan/hotel-frontend:latest
+```bash
+docker cp frontend_demo:/app/frontend/src/views ./views
+```
 
+3. Edit a file, for example change a heading in `views/HomeView.tsx`
+
+4. Put the change back into the container and save it as the image
+
+```bash
+docker cp ./views/. frontend_demo:/app/frontend/src/views
+
+docker commit frontend_demo treduchan/hotel-frontend:latest
+```
+
+5. Push it back to Docker Hub
+
+```bash
+docker push treduchan/hotel-frontend:latest
 ```
 
