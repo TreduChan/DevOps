@@ -6,7 +6,7 @@ Docker Hub image: https://hub.docker.com/r/treduchan/hotel-app
 
 - **Rio** made the Docker image and pushed it to Docker Hub.
 - **Ahti** pulled the image, edited it and pushed it back to Docker Hub.
-- **Joni pulled the updated image, tested it.
+- **Joni** pulled the updated image, tested it.
 
 ## Make and Push
 
