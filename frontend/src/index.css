@@ -1,1 +1,61 @@
 @import "tailwindcss";
+
+.dark {
+  color-scheme: dark;
+  background-color: #111827;
+  color: #f9fafb;
+}
+
+.dark .bg-gray-50 {
+  background-color: #111827;
+}
+
+.dark .bg-white {
+  background-color: #1f2937;
+}
+
+.dark .bg-gray-200 {
+  background-color: #374151;
+}
+
+.dark .bg-blue-50 {
+  background-color: #1e3a8a;
+}
+
+.dark .text-gray-700 {
+  color: #e5e7eb;
+}
+
+.dark .text-gray-600 {
+  color: #d1d5db;
+}
+
+.dark .text-gray-500 {
+  color: #9ca3af;
+}
+
+.dark .text-blue-600,
+.dark .hover\:text-blue-600:hover {
+  color: #93c5fd;
+}
+
+.dark .text-red-600 {
+  color: #fca5a5;
+}
+
+.dark .text-green-600 {
+  color: #86efac;
+}
+
+.dark .border,
+.dark .border-b {
+  border-color: #4b5563;
+}
+
+.dark input:not([type='radio']):not([type='checkbox']),
+.dark select,
+.dark textarea {
+  border-color: #4b5563;
+  background-color: #111827;
+  color: #f9fafb;
+}
