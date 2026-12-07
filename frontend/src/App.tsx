@@ -16,8 +16,8 @@ function Nav() {
     return (
         <nav className="flex gap-4 bg-white p-4 shadow">
             <NavLink to="/" end className={linkClass}>Home</NavLink>
-            {user && <NavLink to="/booking" className={linkClass}>Book a room</NavLink>}
-            {user && <NavLink to="/user" className={linkClass}>User</NavLink>}
+            <NavLink to="/booking" className={linkClass}>Book a Room</NavLink>
+            <NavLink to="/user" className={linkClass}>User</NavLink>
             {user?.role === 'admin' && <NavLink to="/admin" className={linkClass}>Admin</NavLink>}
 
             <div className="ml-auto">
@@ -43,13 +43,9 @@ export default function App() {
                         <Routes>
                             <Route path="/booking" element={<ProtectedRoute><BookingView /></ProtectedRoute>} />
                             <Route path="/admin" element={<ProtectedRoute role="admin"><AdminView /></ProtectedRoute>} />
-                            <Route path="/booking" element={<ProtectedRoute><BookingView /></ProtectedRoute>} />
-                            <Route path="/admin" element={<ProtectedRoute role="admin"><AdminView /></ProtectedRoute>} />
                             <Route path="/" element={<HomeView />} />
                             <Route path="/login" element={<UserLoginView />} />
-                            <Route path="/booking" element={<ProtectedRoute><BookingView /></ProtectedRoute>} />
                             <Route path="/user" element={<ProtectedRoute><UserView /></ProtectedRoute>} />
-                            <Route path="/admin" element={<ProtectedRoute role="admin"><AdminView /></ProtectedRoute>} />
                             <Route path="*" element={<Navigate to="/" replace />} />
                         </Routes>
                     </main>
