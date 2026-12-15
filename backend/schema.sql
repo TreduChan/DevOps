@@ -35,10 +35,8 @@
      FOREIGN KEY (room_id) REFERENCES rooms(id)
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Demo admin account (email admin@hotel.test, password Admin1234).
--- Change the password before using the app for real.
-INSERT IGNORE INTO users (name, email, password_hash, role) VALUES
-  ('Admin', 'admin@hotel.test', '$2b$10$fqVG/ZOUKx8lr9vxzb.gDunzqLNL4oftA02skCkSJZN0q0G5PUOf6', 'admin');
+-- The admin account is created by the server at start-up from
+-- ADMIN_EMAIL and ADMIN_PASSWORD (see .env.example), not stored here.
 
 -- Example rooms, so the booking page is not empty
 INSERT IGNORE INTO rooms (room_number, type, price_per_night, capacity, description) VALUES
