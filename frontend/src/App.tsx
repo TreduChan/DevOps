@@ -1,44 +1,26 @@
-import { BrowserRouter, Routes, Route, Navigate, NavLink } from 'react-router-dom'
-import { useState } from 'react'
-import { AuthProvider, useAuth } from './AuthContext'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { AuthProvider } from './AuthContext'
 import ProtectedRoute from './ProtectedRoute'
+import Header from './components/Header'
+import { LogoMark } from './components/Logo'
 import UserLoginView from './views/UserLoginView'
 import AdminView from './views/AdminView'
 import BookingView from './views/BookingView'
+import CheckoutView from './views/CheckoutView'
 import HomeView from './views/HomeView'
 import UserView from './views/UserView'
 
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-    isActive ? 'font-semibold text-blue-600' : 'text-gray-700 hover:text-blue-600'
-
-function Nav({ isDark, toggleTheme }: { isDark: boolean; toggleTheme: () => void }) {
-    const { user, logout } = useAuth()
-//navbar
+function Footer() {
     return (
-        <nav className="flex gap-4 bg-white p-4 shadow">
-            <NavLink to="/" end className={linkClass}>Home</NavLink>
-            <NavLink to="/booking" className={linkClass}>Book a Room</NavLink>
-            <NavLink to="/user" className={linkClass}>User</NavLink>
-            {user?.role === 'admin' && <NavLink to="/admin" className={linkClass}>Admin</NavLink>}
-
-            <div className="ml-auto flex items-center gap-4">
-                <button
-                    type="button"
-                    onClick={toggleTheme}
-                    aria-pressed={isDark}
-                    className="text-gray-700 hover:text-blue-600"
-                >
-                    {isDark ? 'Light mode' : 'Dark mode'}
-                </button>
-                {user ? (
-                    <button onClick={logout} className="text-gray-700 hover:text-blue-600">
-                        Log out ({user.name})
-                    </button>
-                ) : (
-                    <NavLink to="/login" className={linkClass}>Login</NavLink>
-                )}
+        <footer className="border-t border-line bg-subtle">
+            <div className="container-page flex flex-col items-center justify-between gap-2 py-8 text-sm text-muted sm:flex-row">
+                <span className="flex items-center gap-2">
+                    <LogoMark className="h-5 w-5" /> © 2026 VAMK Stays
+                </span>
+                <span>VAMK DevOps course project</span>
             </div>
-        </nav>
+        </footer>
     )
 }
 
@@ -51,6 +33,11 @@ export default function App() {
             return false
         }
     })
+
+    // Put the dark class on <html>, so the whole page, dialogs included, follows it
+    useEffect(() => {
+        document.documentElement.classList.toggle('dark', isDark)
+    }, [isDark])
 
     const toggleTheme = () => {
         const nextIsDark = !isDark
@@ -65,11 +52,12 @@ export default function App() {
     return (
         <AuthProvider>
             <BrowserRouter>
-                <div className={`min-h-screen bg-gray-50 ${isDark ? 'dark' : ''}`}>
-                    <Nav isDark={isDark} toggleTheme={toggleTheme} />
-                    <main className="p-6">
+                <div className="flex min-h-screen flex-col bg-page text-ink">
+                    <Header isDark={isDark} toggleTheme={toggleTheme} />
+                    <main className="flex-1">
                         <Routes>
-                            <Route path="/booking" element={<ProtectedRoute><BookingView /></ProtectedRoute>} />
+                            <Route path="/booking" element={<BookingView />} />
+                            <Route path="/book/:roomId" element={<CheckoutView />} />
                             <Route path="/admin" element={<ProtectedRoute role="admin"><AdminView /></ProtectedRoute>} />
                             <Route path="/" element={<HomeView />} />
                             <Route path="/login" element={<UserLoginView />} />
@@ -77,6 +65,7 @@ export default function App() {
                             <Route path="*" element={<Navigate to="/" replace />} />
                         </Routes>
                     </main>
+                    <Footer />
                 </div>
             </BrowserRouter>
         </AuthProvider>

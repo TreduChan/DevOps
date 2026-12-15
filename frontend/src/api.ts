@@ -16,7 +16,7 @@ export async function api<T = unknown>(
 ): Promise<T> {
   const res = await fetch(path, {
     method: options.method ?? 'GET',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   })
   const data = await res.json().catch(() => ({}))

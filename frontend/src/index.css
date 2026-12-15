@@ -1,61 +1,100 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Colours used across the app. Dark mode only swaps these values. */
+:root {
+  --page: #ffffff;
+  --surface: #ffffff;
+  --subtle: #f7f7f7;
+  --ink: #222222;
+  --muted: #6a6a6a;
+  --line: #dddddd;
+  --accent: #e11d48;
+  --accent-strong: #be123c;
+  --accent-soft: #fff1f2;
+  --good: #047857;
+  --good-soft: #ecfdf5;
+  --bad: #b91c1c;
+  --bad-soft: #fef2f2;
+  color-scheme: light;
+}
+
 .dark {
+  --page: #121212;
+  --surface: #1c1c1e;
+  --subtle: #262628;
+  --ink: #f5f5f5;
+  --muted: #a3a3a3;
+  --line: #3a3a3c;
+  --accent: #fb7185;
+  --accent-strong: #f43f5e;
+  --accent-soft: #3b1219;
+  --good: #6ee7b7;
+  --good-soft: #052e22;
+  --bad: #fca5a5;
+  --bad-soft: #3a1212;
   color-scheme: dark;
-  background-color: #111827;
-  color: #f9fafb;
 }
 
-.dark .bg-gray-50 {
-  background-color: #111827;
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
 }
 
-.dark .bg-white {
-  background-color: #1f2937;
+body {
+  background-color: var(--page);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
 }
 
-.dark .bg-gray-200 {
-  background-color: #374151;
-}
+/* Shared building blocks */
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-surface;
+  }
 
-.dark .bg-blue-50 {
-  background-color: #1e3a8a;
-}
+  .field {
+    @apply w-full rounded-xl border border-line bg-surface px-4 py-3 text-ink outline-none transition placeholder:text-muted focus:border-ink focus:ring-1 focus:ring-ink;
+  }
 
-.dark .text-gray-700 {
-  color: #e5e7eb;
-}
+  .field-label {
+    @apply mb-1.5 block text-sm font-medium text-ink;
+  }
 
-.dark .text-gray-600 {
-  color: #d1d5db;
-}
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 font-semibold text-white transition hover:bg-accent-strong active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
 
-.dark .text-gray-500 {
-  color: #9ca3af;
-}
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-ink bg-surface px-5 py-3 font-semibold text-ink transition hover:bg-subtle active:scale-[0.98];
+  }
 
-.dark .text-blue-600,
-.dark .hover\:text-blue-600:hover {
-  color: #93c5fd;
-}
+  .btn-link {
+    @apply font-semibold text-ink underline underline-offset-2 hover:text-muted;
+  }
 
-.dark .text-red-600 {
-  color: #fca5a5;
-}
+  .notice-good {
+    @apply rounded-xl bg-good-soft px-4 py-3 text-sm font-medium text-good;
+  }
 
-.dark .text-green-600 {
-  color: #86efac;
-}
+  .notice-bad {
+    @apply rounded-xl bg-bad-soft px-4 py-3 text-sm font-medium text-bad;
+  }
 
-.dark .border,
-.dark .border-b {
-  border-color: #4b5563;
-}
-
-.dark input:not([type='radio']):not([type='checkbox']),
-.dark select,
-.dark textarea {
-  border-color: #4b5563;
-  background-color: #111827;
-  color: #f9fafb;
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-10;
+  }
 }
