@@ -13,10 +13,12 @@ services:
     container_name: Hotel-room-database
 
     # Defines environment variables used to configure MariaDB.
+    # Values come from a .env file next to this file if there is one
+    # (see .env.example), otherwise the demo values after :- are used.
     environment:
 
       # Sets the password for the MariaDB root administrator account.
-      MARIADB_ROOT_PASSWORD: root_pass
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_pass}
 
       # Creates a database named hotel when MariaDB is initialized for the first time.
       MARIADB_DATABASE: hotel
@@ -25,7 +27,7 @@ services:
       MARIADB_USER: hotel
 
       # Sets the password for the hotel user.
-      MARIADB_PASSWORD: hotel-password
+      MARIADB_PASSWORD: ${DB_PASSWORD:-hotel-password}
 
     # Defines persistent storage for the database.
     volumes:
@@ -90,10 +92,18 @@ services:
       DB_USER: hotel
 
       # Database password.
-      DB_PASSWORD: hotel-password
+      DB_PASSWORD: ${DB_PASSWORD:-hotel-password}
 
       # Secret used to sign login tokens.
       JWT_SECRET: ${JWT_SECRET:-development-secret}
+
+      # Demo mode allows the demo passwords above. Set DEMO_MODE=false in .env
+      # for real use: the app then refuses weak secrets.
+      DEMO_MODE: ${DEMO_MODE:-true}
+
+      # Admin account created at start-up if it does not exist yet.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@hotel.test}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin1234}
 
     # Defines dependencies between services.
     depends_on:

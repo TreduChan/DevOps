@@ -2,9 +2,37 @@ const express = require('express');
 const path = require('path');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const helmet = require('helmet');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const { validDate, nightsBetween, totalPrice, parseRoom } = require('./utils');
 
 const app = express();
 const port = process.env.PORT || 3000;
+
+// ---------- settings and secrets ----------
+// DEMO_MODE=true allows the demo passwords used in class (compose.yaml,
+// docker-stack.yml). A real deployment sets DEMO_MODE=false, and then the
+// server refuses weak secrets. See .env.example.
+const DEMO_MODE = process.env.DEMO_MODE === 'true';
+const PRODUCTION = process.env.NODE_ENV === 'production';
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET) {
+  console.error('JWT_SECRET is not set. Set it in the environment or in .env (see .env.example).');
+  process.exit(1);
+}
+if (JWT_SECRET.length < 32) {
+  if (PRODUCTION && !DEMO_MODE) {
+    console.error('JWT_SECRET must be at least 32 characters. Generate one with: openssl rand -hex 32');
+    process.exit(1);
+  }
+  console.warn('Warning: JWT_SECRET is short. Fine for a demo, not for real use.');
+}
+
+// Behind a reverse proxy (nginx, a load balancer...) set TRUST_PROXY=1,
+// so rate limits see the visitor's real IP address
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST || 'localhost',
@@ -16,16 +44,50 @@ const pool = mysql.createPool({
   dateStrings: true
 });
 
-app.use(express.json());
-const jwt = require('jsonwebtoken');
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
+// ---------- security middleware ----------
+app.use(helmet({
+  contentSecurityPolicy: {
+    // Do not force https for page assets, the class setups run on plain http
+    directives: { upgradeInsecureRequests: null },
+  },
+}));
+app.use(express.json({ limit: '10kb' }));
+
+// Failed logins: 10 tries per 15 minutes for the same email from the same IP.
+// Counting per email means one person guessing passwords does not lock out others.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    return `${ipKeyGenerator(req.ip)}|${email}`;
+  },
+  message: { error: 'Too many login attempts. Please wait 15 minutes and try again.' },
+});
+
+// New accounts: 20 per hour from the same IP
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many new accounts from this address. Please try again later.' },
+});
+
+const BCRYPT_ROUNDS = 12;
+// Used when the email does not exist, so a login takes the same time either way
+// and nobody can find out which emails have accounts
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_ROUNDS);
 
 // Checks the token in the "Authorization: Bearer ..." header
 function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   try {
-    req.user = jwt.verify(token, JWT_SECRET);
+    req.user = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
     next();
   } catch {
     res.status(401).json({ error: 'Not logged in' });
@@ -38,8 +100,10 @@ function requireAdmin(req, res, next) {
   }
   next();
 }
-// Register a new user!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-app.post('/api/register', async (req, res) => {
+
+// ---------- accounts ----------
+// Register a new user
+app.post('/api/register', registerLimiter, async (req, res) => {
   const { name, email, password } = req.body || {};
 
   if (![name, email, password].every((v) => typeof v === 'string' && v.trim())) {
@@ -49,7 +113,10 @@ app.post('/api/register', async (req, res) => {
   const cleanName = name.trim();
   const cleanEmail = email.trim().toLowerCase();
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+  if (cleanName.length > 100) {
+    return res.status(400).json({ error: 'name is too long' });
+  }
+  if (cleanEmail.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     return res.status(400).json({ error: 'email is not valid' });
   }
   if (password.length < 8 || password.length > 72) {
@@ -57,7 +124,7 @@ app.post('/api/register', async (req, res) => {
   }
 
   try {
-    const hash = await bcrypt.hash(password, 10);
+    const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const [result] = await pool.execute(
       'INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)',
       [cleanName, cleanEmail, hash]
@@ -73,7 +140,7 @@ app.post('/api/register', async (req, res) => {
 });
 
 // Log in an existing user
-app.post('/api/login', async (req, res) => {
+app.post('/api/login', loginLimiter, async (req, res) => {
   const { email, password } = req.body || {};
 
   if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
@@ -86,12 +153,13 @@ app.post('/api/login', async (req, res) => {
       [email.trim().toLowerCase()]
     );
     const user = rows[0];
+    const passwordOk = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
 
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+    if (!user || !passwordOk) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '2h' });
+    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '2h', algorithm: 'HS256' });
     return res.status(200).json({ id: user.id, name: user.name, email: user.email, role: user.role, token });
   } catch (error) {
     console.error('Login failed:', error.message);
@@ -100,7 +168,6 @@ app.post('/api/login', async (req, res) => {
 });
 
 // ---------- helpers ----------
-const { validDate, nightsBetween, totalPrice, parseRoom } = require('./utils');
 
 // A stay overlaps if it starts before the new one ends and ends after the new one starts
 const OVERLAP = `b.status = 'confirmed' AND b.check_in < ? AND b.check_out > ?`;
@@ -358,14 +425,39 @@ app.get(/^\/(?!api\/).*/, (req, res, next) => {
   res.sendFile(path.join(publicDir, 'index.html'), (err) => err && next());
 });
 
-// Bad JSON in a request returns JSON instead of an HTML error page
+// Errors (bad JSON, too large requests...) return JSON instead of an HTML error page
 app.use((err, req, res, next) => {
-  res.status(400).json({ error: 'Invalid request' });
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error('Request failed:', err.message);
+  res.status(status).json({ error: status === 413 ? 'Request is too large' : status === 500 ? 'Something went wrong' : 'Invalid request' });
 });
+
+// Creates the admin account from ADMIN_EMAIL and ADMIN_PASSWORD if it does not exist yet.
+// An existing account is never changed.
+async function ensureAdmin() {
+  const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || '';
+  if (!email || !password) return;
+
+  const [rows] = await pool.execute('SELECT id FROM users WHERE email = ?', [email]);
+  if (rows.length > 0) return;
+
+  if (password.length < 12 && !DEMO_MODE) {
+    console.error('Admin not created: ADMIN_PASSWORD must be at least 12 characters.');
+    return;
+  }
+  const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  await pool.execute(
+    "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'admin')",
+    [process.env.ADMIN_NAME || 'Admin', email, hash]
+  );
+  console.log(`Admin account created for ${email}`);
+}
 
 // Check that the database is reachable, then start the server
 pool.query('SELECT 1')
-  .then(() => app.listen(port, () => console.log(`Server running on port ${port}`)))
+  .then(ensureAdmin)
+  .then(() => app.listen(port, () => console.log(`Server running on port ${port}${DEMO_MODE ? ' (demo mode)' : ''}`)))
   .catch((error) => {
     console.error('Could not start server:', error.message);
     process.exit(1);

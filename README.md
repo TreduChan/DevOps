@@ -55,6 +55,10 @@ docker compose down -v
 |--------------------|-------------|
 | `admin@hotel.test` | `Admin1234` |
 
+The server creates this admin at start-up from `ADMIN_EMAIL` and
+`ADMIN_PASSWORD` if it does not exist yet. These demo values are only used
+when there is no `.env` file.
+
 New users who register are normal users. To make a user an admin:
 
 ```bash
@@ -86,6 +90,9 @@ DB_USER=hotel
 DB_PASSWORD=hotel-password
 DB_NAME=hotel
 JWT_SECRET=change-me
+DEMO_MODE=true
+ADMIN_EMAIL=admin@hotel.test
+ADMIN_PASSWORD=Admin1234
 ```
 
 Frontend (http://localhost:5173, sends `/api` requests to the backend):
@@ -95,6 +102,22 @@ cd frontend
 npm install
 npm run dev
 ```
+
+## Security
+
+- **Secrets:** for anything beyond a class demo, copy `.env.example` to `.env`
+  and fill in strong values before the first start (the database passwords
+  are only used when the database is created). With `DEMO_MODE=false` the
+  app refuses to start with a JWT secret shorter than 32 characters and does
+  not create an admin with a password shorter than 12 characters.
+- **Login protection:** after 10 failed logins for the same email from the
+  same address, that login is blocked for 15 minutes. New accounts are
+  limited to 20 per hour per address.
+- **Headers:** security headers (Content Security Policy, no framing by
+  other sites, no MIME sniffing) are set with `helmet`.
+- **Requests:** request bodies are limited to 10 kB.
+- Use HTTPS (a reverse proxy such as Caddy or nginx) when the app is online,
+  and set `TRUST_PROXY=1` behind it.
 
 ## Tests
 

@@ -59,8 +59,9 @@ Checked on 15 Dec 2026 against `main` (commit `caf8251`).
 - [ ] Unused files: `frontend/src/assets/hero.png`, `react.svg`, `vite.svg`.
 - [ ] `frontend/README.md` is the default Vite template text. Delete it or
       replace it.
-- [x] Passwords and the JWT secret are written in `compose.yaml` and
-      `docker-stack.yml`. Fine for a school project, but say so in the README.
+- [x] Passwords, the JWT secret and the admin come from `.env` (see
+      `.env.example`); demo values are only used without it. Login rate
+      limits and security headers added.
 
 ## Final report
 
