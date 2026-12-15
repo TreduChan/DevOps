@@ -155,8 +155,8 @@ app.delete('/api/admin/rooms/:id', requireAuth, requireAdmin, async (req, res) =
   }
 });
 
-// ---------- rooms: list and search (any logged-in user) ----------
-app.get('/api/rooms', requireAuth, async (req, res) => {
+// ---------- rooms: list and search (public, no login needed) ----------
+app.get('/api/rooms', async (req, res) => {
   const { check_in, check_out, guests, type } = req.query;
   const where = [];
   const params = [];
