@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth, type User } from '../AuthContext'
+import { LogoMark } from '../components/Logo'
 
 type FormData = {
   name: string
@@ -10,14 +11,20 @@ type FormData = {
 
 function UserLoginView() {
   const { user, login } = useAuth()
-  const [registering, setRegistering] = useState(false)
+  const location = useLocation()
+  const [params] = useSearchParams()
+  const [registering, setRegistering] = useState(params.get('signup') === '1')
   const [form, setForm] = useState<FormData>({ name: '', email: '', password: '' })
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  // Already logged in: admins go to the admin page, everyone else to the user page
-  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/user'} replace />
+  // Already logged in: go back to the page the visitor wanted, otherwise
+  // admins go to the admin page and everyone else to their trips
+  if (user) {
+    const from = (location.state as { from?: string } | null)?.from
+    return <Navigate to={from ?? (user.role === 'admin' ? '/admin' : '/user')} replace />
+  }
 
   const updateForm = (event: ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [event.target.name]: event.target.value })
@@ -47,7 +54,7 @@ function UserLoginView() {
       if (registering) {
         setRegistering(false)
         setForm({ name: '', email: form.email, password: '' })
-        setMessage('Registered, please log in')
+        setMessage('Account created. Log in to continue.')
       } else {
         login(result as User) // saves the user and token, then the redirect above runs
       }
@@ -59,60 +66,65 @@ function UserLoginView() {
   }
 
   return (
-      <section className="flex min-h-[70vh] items-center justify-center">
-        <div className="w-full max-w-md rounded-lg bg-white p-8 shadow">
-          <h1 className="mb-6 text-2xl font-bold">{registering ? 'Register' : 'Login'}</h1>
-          <form className="space-y-4" onSubmit={submit}>
-            {registering && (
-                <input
-                    className="w-full rounded border p-2"
-                    name="name"
-                    placeholder="Name"
-                    value={form.name}
-                    onChange={updateForm}
-                    required
-                />
-            )}
-            <input
-                className="w-full rounded border p-2"
-                name="email"
-                type="email"
-                placeholder="Email"
-                value={form.email}
-                onChange={updateForm}
-                required
-            />
-            <input
-                className="w-full rounded border p-2"
-                name="password"
-                type="password"
-                placeholder={registering ? 'Password (8+ characters)' : 'Password'}
-                value={form.password}
-                onChange={updateForm}
-                minLength={registering ? 8 : undefined}
-                required
-            />
-            <button
-                className="w-full rounded bg-blue-600 p-2 text-white disabled:opacity-50"
-                type="submit"
-                disabled={loading}
-            >
-              {loading ? 'Please wait...' : registering ? 'Register' : 'Login'}
-            </button>
-          </form>
-          {message && <p className="mt-4 text-green-600">{message}</p>}
-          {error && <p className="mt-4 text-red-600">{error}</p>}
-          <button
-              className="mt-4 text-blue-600 underline"
-              type="button"
-              onClick={() => {
-                setRegistering(!registering)
-                setMessage('')
-                setError('')
-              }}
-          >
-            {registering ? 'Already registered? Login' : 'Need an account? Register'}
-          </button>
+      <section className="flex justify-center px-5 py-12 sm:py-20">
+        <div className="card w-full max-w-md shadow-[0_8px_28px_rgba(0,0,0,0.08)]">
+          <div className="border-b border-line px-6 py-4 text-center font-semibold text-ink">
+            {registering ? 'Sign up' : 'Log in'}
+          </div>
+          <div className="p-6 sm:p-8">
+            <LogoMark className="mb-4 h-10 w-10" />
+            <h1 className="text-2xl font-bold tracking-tight text-ink">
+              {registering ? 'Create your account' : 'Welcome back'}
+            </h1>
+            <p className="mt-1 text-sm text-muted">
+              {registering ? 'It only takes a moment.' : 'Log in to book rooms and see your trips.'}
+            </p>
+
+            <form className="mt-6 space-y-4" onSubmit={submit}>
+              {registering && (
+                  <label className="block">
+                    <span className="field-label">Name</span>
+                    <input className="field" name="name" placeholder="Name" value={form.name}
+                           onChange={updateForm} autoComplete="name" required />
+                  </label>
+              )}
+              <label className="block">
+                <span className="field-label">Email</span>
+                <input className="field" name="email" type="email" placeholder="Email" value={form.email}
+                       onChange={updateForm} autoComplete="email" required />
+              </label>
+              <label className="block">
+                <span className="field-label">Password</span>
+                <input className="field" name="password" type="password"
+                       placeholder={registering ? 'At least 8 characters' : 'Password'}
+                       value={form.password} onChange={updateForm}
+                       autoComplete={registering ? 'new-password' : 'current-password'}
+                       minLength={registering ? 8 : undefined} required />
+              </label>
+
+              {message && <p className="notice-good">{message}</p>}
+              {error && <p className="notice-bad">{error}</p>}
+
+              <button className="btn-primary w-full" type="submit" disabled={loading}>
+                {loading ? 'Please wait...' : registering ? 'Sign up' : 'Log in'}
+              </button>
+            </form>
+
+            <p className="mt-6 text-center text-sm text-muted">
+              {registering ? 'Already have an account? ' : 'New here? '}
+              <button
+                  className="btn-link"
+                  type="button"
+                  onClick={() => {
+                    setRegistering(!registering)
+                    setMessage('')
+                    setError('')
+                  }}
+              >
+                {registering ? 'Log in' : 'Create an account'}
+              </button>
+            </p>
+          </div>
         </div>
       </section>
   )

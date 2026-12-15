@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, type Room } from '../api'
+import { euro, formatDate, nightsBetween, todayISO, typeLabel } from '../format'
+import RoomArt from './RoomArt'
 
 type Props = {
   room: Room
@@ -15,26 +17,25 @@ type Availability = {
   booked: { check_in: string; check_out: string }[]
 }
 
-const input = 'w-full rounded border p-2'
-
-function nightsBetween(from: string, to: string) {
-  if (!from || !to) return 0
-  const n = Math.round((Date.parse(to) - Date.parse(from)) / 86400000)
-  return n > 0 ? n : 0
-}
-
 // Returns a message if the chosen dates do not fit, otherwise an empty string
 function findProblem(a: Availability | null, checkIn: string, checkOut: string) {
   if (!a || !checkIn || !checkOut || checkOut <= checkIn) return ''
   if (a.available_from && checkIn < a.available_from) {
-    return `This room is only available from ${a.available_from}`
+    return `This room is only available from ${formatDate(a.available_from)}`
   }
   if (a.available_until && checkOut > a.available_until) {
-    return `This room is only available until ${a.available_until}`
+    return `This room is only available until ${formatDate(a.available_until)}`
   }
   const clash = a.booked.find((b) => b.check_in < checkOut && b.check_out > checkIn)
-  if (clash) return `Already booked ${clash.check_in} to ${clash.check_out}`
+  if (clash) return `Already booked ${formatDate(clash.check_in)} to ${formatDate(clash.check_out)}`
   return ''
+}
+
+function availabilityText(a: Availability) {
+  if (!a.available_from && !a.available_until) return 'Open for any dates'
+  const from = a.available_from ? `from ${formatDate(a.available_from)}` : ''
+  const until = a.available_until ? `until ${formatDate(a.available_until)}` : ''
+  return `Open ${[from, until].filter(Boolean).join(' ')}`
 }
 
 export default function BookingDialog({ room, token, initial, onClose, onBooked }: Props) {
@@ -53,9 +54,17 @@ export default function BookingDialog({ room, token, initial, onClose, onBooked 
         .catch(() => setAvailability(null))
   }, [room.id, token])
 
-  const today = new Date().toISOString().slice(0, 10)
+  // Close with Escape
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const today = todayISO()
+  const price = Number(room.price_per_night)
   const nights = nightsBetween(checkIn, checkOut)
-  const total = nights * Number(room.price_per_night)
+  const total = nights * price
   const problem = findProblem(availability, checkIn, checkOut)
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -78,7 +87,7 @@ export default function BookingDialog({ room, token, initial, onClose, onBooked 
           pay_now: payNow,
         },
       })
-      onBooked(`Room ${room.room_number} booked${payNow ? ' and paid' : ''}`)
+      onBooked(`Room ${room.room_number} is booked${payNow ? ' and paid' : ''}. Enjoy your stay!`)
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -86,105 +95,143 @@ export default function BookingDialog({ room, token, initial, onClose, onBooked 
     }
   }
 
+  const cell = 'flex flex-col px-4 py-2.5'
+  const cellLabel = 'text-[11px] font-bold uppercase tracking-wide text-ink'
+  const cellInput = 'w-full bg-transparent text-sm text-ink outline-none'
+  const payOption = (active: boolean) =>
+      `flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm transition ${
+          active ? 'border-ink ring-1 ring-ink' : 'border-line hover:border-ink'
+      }`
+
   return (
-      <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onClose}>
         <form
             onSubmit={submit}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-full w-full max-w-md space-y-4 overflow-y-auto rounded-lg bg-white p-6 shadow-lg"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Book room ${room.room_number}`}
+            className="max-h-[95vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface shadow-2xl sm:rounded-3xl"
         >
-          <h2 className="text-xl font-bold">Book room {room.room_number} ({room.type})</h2>
-
-          <div className="rounded bg-blue-50 p-3 text-sm">
-            <p className="font-semibold">Availability</p>
-            {availability === null ? (
-                <p className="text-gray-500">Loading...</p>
-            ) : (
-                <>
-                  <p>
-                    {availability.available_from || availability.available_until
-                        ? `Open ${availability.available_from ? `from ${availability.available_from}` : ''}${
-                            availability.available_from && availability.available_until ? ' ' : ''
-                        }${availability.available_until ? `until ${availability.available_until}` : ''}`
-                        : 'Open for any dates'}
-                  </p>
-                  {availability.booked.length > 0 ? (
-                      <div className="mt-1">
-                        <p>Already booked:</p>
-                        <ul className="list-disc pl-5">
-                          {availability.booked.map((b, i) => (
-                              <li key={i}>{b.check_in} to {b.check_out}</li>
-                          ))}
-                        </ul>
-                      </div>
-                  ) : (
-                      <p>No bookings yet.</p>
-                  )}
-                </>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm">Check-in
-              <input className={input} type="date" min={today} value={checkIn}
-                     onChange={(e) => setCheckIn(e.target.value)} required />
-            </label>
-            <label className="text-sm">Check-out
-              <input className={input} type="date" min={checkIn || today} value={checkOut}
-                     onChange={(e) => setCheckOut(e.target.value)} required />
-            </label>
-          </div>
-
-          {problem && <p className="text-sm text-red-600">{problem}</p>}
-
-          <label className="block text-sm">Number of guests (max {room.capacity})
-            <input className={input} type="number" min="1" max={room.capacity} value={guests}
-                   onChange={(e) => setGuests(e.target.value)} required />
-          </label>
-
-          <label className="block text-sm">Special requests (optional)
-            <textarea className={input} rows={3} maxLength={200} value={request}
-                      onChange={(e) => setRequest(e.target.value)} />
-            <span className="text-xs text-gray-500">{request.length}/200</span>
-          </label>
-
-          <div className="rounded bg-gray-50 p-3 text-sm">
-            <p>{Number(room.price_per_night).toFixed(2)} € per night</p>
-            {nights > 0 ? (
-                <>
-                  <p>
-                    {nights} night{nights > 1 ? 's' : ''} × {Number(room.price_per_night).toFixed(2)} €
-                  </p>
-                  <p className="mt-1 text-base font-bold">Total: {total.toFixed(2)} €</p>
-                </>
-            ) : (
-                <p className="text-gray-500">Choose your dates to see the total</p>
-            )}
-          </div>
-
-          <fieldset className="space-y-1 text-sm">
-            <legend className="mb-1 font-semibold">Payment</legend>
-            <label className="flex items-center gap-2">
-              <input type="radio" checked={payNow} onChange={() => setPayNow(true)} />
-              Pay now{nights > 0 ? `: ${total.toFixed(2)} €` : ''} (demo payment, no card details needed)
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="radio" checked={!payNow} onChange={() => setPayNow(false)} />
-              Pay at the hotel{nights > 0 ? `: ${total.toFixed(2)} €` : ''}
-            </label>
-          </fieldset>
-
-          {error && <p className="text-sm text-red-600">{error}</p>}
-
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="rounded bg-gray-200 px-4 py-2">Close</button>
+          <div className="relative">
+            <RoomArt type={room.type} seed={room.room_number} className="h-44 w-full" />
             <button
-                type="submit"
-                disabled={loading || nights < 1 || problem !== ''}
-                className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+                type="button"
+                onClick={onClose}
+                aria-label="Close"
+                className="absolute left-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-neutral-900 shadow hover:bg-white"
             >
-              {loading ? 'Please wait...' : payNow ? `Pay ${total.toFixed(2)} € and book` : 'Book'}
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
+              </svg>
             </button>
+          </div>
+
+          <div className="space-y-5 p-6">
+            <div>
+              <h2 className="text-xl font-bold tracking-tight text-ink">
+                Room {room.room_number} · {typeLabel(room.type)}
+              </h2>
+              {room.description && <p className="mt-0.5 text-sm text-muted">{room.description}</p>}
+              <p className="mt-2 text-ink">
+                <span className="text-lg font-semibold">{euro(price)}</span> night · up to {room.capacity}{' '}
+                {room.capacity === 1 ? 'guest' : 'guests'}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-subtle p-4 text-sm">
+              {availability === null ? (
+                  <p className="text-muted">Checking availability...</p>
+              ) : (
+                  <>
+                    <p className="font-semibold text-ink">{availabilityText(availability)}</p>
+                    {availability.booked.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          <span className="text-muted">Already booked:</span>
+                          {availability.booked.map((b, i) => (
+                              <span key={i} className="rounded-full bg-surface px-2.5 py-0.5 text-xs text-ink">
+                                {formatDate(b.check_in)} – {formatDate(b.check_out)}
+                              </span>
+                          ))}
+                        </div>
+                    ) : (
+                        <p className="text-muted">No bookings yet, every date is free.</p>
+                    )}
+                  </>
+              )}
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-line">
+              <div className="grid grid-cols-2 divide-x divide-line">
+                <label className={cell}>
+                  <span className={cellLabel}>Check-in</span>
+                  <input className={cellInput} type="date" min={today} value={checkIn}
+                         onChange={(e) => setCheckIn(e.target.value)} required />
+                </label>
+                <label className={cell}>
+                  <span className={cellLabel}>Check-out</span>
+                  <input className={cellInput} type="date" min={checkIn || today} value={checkOut}
+                         onChange={(e) => setCheckOut(e.target.value)} required />
+                </label>
+              </div>
+              <label className={`${cell} border-t border-line`}>
+                <span className={cellLabel}>Guests (max {room.capacity})</span>
+                <input className={cellInput} type="number" min="1" max={room.capacity} value={guests}
+                       onChange={(e) => setGuests(e.target.value)} required />
+              </label>
+            </div>
+
+            {problem && <p className="notice-bad">{problem}</p>}
+
+            <label className="block">
+              <span className="field-label">Special requests <span className="font-normal text-muted">(optional)</span></span>
+              <textarea className="field" rows={2} maxLength={200} value={request}
+                        placeholder="Late arrival, extra pillows..."
+                        onChange={(e) => setRequest(e.target.value)} />
+              <span className="mt-1 block text-right text-xs text-muted">{request.length}/200</span>
+            </label>
+
+            <fieldset className="space-y-2">
+              <legend className="field-label">Payment</legend>
+              <label className={payOption(payNow)}>
+                <input type="radio" name="payment" className="mt-0.5 accent-[var(--accent)]" checked={payNow}
+                       onChange={() => setPayNow(true)} />
+                <span>
+                  <span className="block font-semibold text-ink">Pay now</span>
+                  <span className="text-muted">Demo payment, no card details needed</span>
+                </span>
+              </label>
+              <label className={payOption(!payNow)}>
+                <input type="radio" name="payment" className="mt-0.5 accent-[var(--accent)]" checked={!payNow}
+                       onChange={() => setPayNow(false)} />
+                <span>
+                  <span className="block font-semibold text-ink">Pay at the hotel</span>
+                  <span className="text-muted">Pay when you check in</span>
+                </span>
+              </label>
+            </fieldset>
+
+            {nights > 0 ? (
+                <div className="space-y-2 text-ink">
+                  <div className="flex justify-between">
+                    <span className="underline">{euro(price)} × {nights} {nights === 1 ? 'night' : 'nights'}</span>
+                    <span>{euro(total)}</span>
+                  </div>
+                  <div className="flex justify-between border-t border-line pt-3 font-bold">
+                    <span>Total</span>
+                    <span>{euro(total)}</span>
+                  </div>
+                </div>
+            ) : (
+                <p className="text-sm text-muted">Choose your dates to see the total.</p>
+            )}
+
+            {error && <p className="notice-bad">{error}</p>}
+
+            <button type="submit" disabled={loading || nights < 1 || problem !== ''} className="btn-primary w-full text-base">
+              {loading ? 'Please wait...' : payNow && nights > 0 ? `Reserve and pay ${euro(total)}` : 'Reserve'}
+            </button>
+            <p className="text-center text-xs text-muted">You can cancel any time from Trips.</p>
           </div>
         </form>
       </div>

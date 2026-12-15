@@ -21,8 +21,8 @@ Checked on 15 Dec 2026 against `main` (commit `caf8251`).
       Done: now 1600 px wide, 339 KB.
       The page loads slowly, and the Docker image and repo get bigger. Make
       it smaller than 500 KB (resize to about 1600 px wide, save as JPG or WebP).
-- [ ] **Check the picture's licence.** Use your own photo or one with a free
-      licence (for example from Unsplash or Pexels).
+- [x] **Check the picture's licence.** Done: the photo was replaced with drawn room
+      pictures in the visual overhaul, so there is no licence to check.
 - [x] **No way to make an admin in the app.** Done: demo admin in
       `schema.sql`, login and SQL command in the README. Every new user is a normal
       user. Add an admin user to `schema.sql`, or write in the README how to
@@ -41,13 +41,13 @@ Checked on 15 Dec 2026 against `main` (commit `caf8251`).
 
 ## Should fix
 
-- [ ] **"My reservations" is on two pages** (Book a Room and User). Keep it on
+- [x] **"My reservations" is on two pages** (Book a Room and User). Keep it on
       one page.
 - [ ] **Cancelling deletes the booking**, but the database has a `cancelled`
       status that is never used. Either mark bookings as cancelled (admin can
       still see them) or remove the status from `schema.sql`.
-- [ ] **Home page text** "Welcome to VAMK 🐕" looks like a placeholder.
-- [ ] **6 lint warnings** in the frontend (`npm run lint`).
+- [x] **Home page text** "Welcome to VAMK 🐕" looks like a placeholder.
+- [ ] **4 lint warnings** in the frontend (`npm run lint`), down from 6.
 - [ ] **Tests only cover helper functions.** Add a few API tests (register,
       login, booking, double booking).
 - [ ] **GitHub Actions has a "Deployment placeholder" job.** Jenkins does the
@@ -56,7 +56,7 @@ Checked on 15 Dec 2026 against `main` (commit `caf8251`).
 ## Clean-up
 
 - [ ] Leftover comment `// Register a new user!!!!!!...` in `backend/server.js`.
-- [ ] Unused files: `frontend/src/assets/hero.png`, `react.svg`, `vite.svg`.
+- [x] Unused files: `frontend/src/assets/hero.png`, `react.svg`, `vite.svg`.
 - [ ] `frontend/README.md` is the default Vite template text. Delete it or
       replace it.
 - [x] Passwords and the JWT secret are written in `compose.yaml` and
