@@ -17,8 +17,8 @@ function Nav({ isDark, toggleTheme }: { isDark: boolean; toggleTheme: () => void
     return (
         <nav className="flex gap-4 bg-white p-4 shadow">
             <NavLink to="/" end className={linkClass}>Home</NavLink>
-            <NavLink to="/booking" className={linkClass}>Book a Room</NavLink>
-            <NavLink to="/user" className={linkClass}>User</NavLink>
+            {user && <NavLink to="/booking" className={linkClass}>Book a Room</NavLink>}
+            {user && <NavLink to="/user" className={linkClass}>User</NavLink>}
             {user?.role === 'admin' && <NavLink to="/admin" className={linkClass}>Admin</NavLink>}
 
             <div className="ml-auto flex items-center gap-4">
