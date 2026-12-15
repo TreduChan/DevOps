@@ -198,7 +198,8 @@ app.get('/api/rooms', async (req, res) => {
 });
 
 // Availability info for one room: its open window and the dates already booked
-app.get('/api/rooms/:id/availability', requireAuth, async (req, res) => {
+// (public: only dates, no guest details)
+app.get('/api/rooms/:id/availability', async (req, res) => {
   try {
     const [rooms] = await pool.execute(
       'SELECT available_from, available_until FROM rooms WHERE id = ?',

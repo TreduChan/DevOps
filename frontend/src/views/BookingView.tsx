@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { useAuth } from '../AuthContext'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, type Room } from '../api'
 import BookingDialog from '../components/BookingDialog'
 import RoomArt from '../components/RoomArt'
@@ -22,11 +21,10 @@ function toParams(s: Search) {
     return p
 }
 
+// Browsing rooms is open to everyone, no login needed
+const loadRooms = (s: Search) => api<Room[]>(`/api/rooms?${toParams(s)}`, '')
+
 export default function BookingView() {
-    const { user } = useAuth()
-    const token = user?.token ?? ''
-    const navigate = useNavigate()
-    const location = useLocation()
     const [params, setParams] = useSearchParams()
     const [search, setSearch] = useState<Search>(() => ({
         check_in: params.get('check_in') ?? '',
@@ -35,30 +33,21 @@ export default function BookingView() {
         type: params.get('type') ?? '',
     }))
     const [rooms, setRooms] = useState<Room[] | null>(null)
-    const [bookingRoom, setBookingRoom] = useState<Room | null>(null)
+    const [openRoom, setOpenRoom] = useState<Room | null>(null)
     const [error, setError] = useState('')
-    const [message, setMessage] = useState('')
-
-    const loadRooms = useCallback(
-        async (s: Search) => {
-            setRooms(await api<Room[]>(`/api/rooms?${toParams(s)}`, token))
-        },
-        [token]
-    )
 
     // Load the rooms once, with the search from the address bar
     const [firstSearch] = useState(search)
     useEffect(() => {
-        loadRooms(firstSearch).catch((err: Error) => setError(err.message))
-    }, [loadRooms, firstSearch])
+        loadRooms(firstSearch).then(setRooms).catch((err: Error) => setError(err.message))
+    }, [firstSearch])
 
     const runSearch = async (s: Search) => {
         setSearch(s)
         setParams(toParams(s), { replace: true })
         setError('')
-        setMessage('')
         try {
-            await loadRooms(s)
+            setRooms(await loadRooms(s))
         } catch (err) {
             setError((err as Error).message)
         }
@@ -96,19 +85,7 @@ export default function BookingView() {
                 })}
             </div>
 
-            {!user && (
-                <p className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-subtle px-4 py-3 text-sm text-ink">
-                    <span>You can look around freely. Log in when you find a room you want to book.</span>
-                    <Link to="/login" state={{ from: location.pathname + location.search }} className="btn-link">Log in</Link>
-                </p>
-            )}
             {error && <p className="notice-bad">{error}</p>}
-            {message && (
-                <p className="notice-good flex flex-wrap items-center justify-between gap-2">
-                    <span>{message}</span>
-                    <Link to="/user" className="underline underline-offset-2">View your trips</Link>
-                </p>
-            )}
 
             <div>
                 <h1 className="text-2xl font-bold tracking-tight text-ink">
@@ -132,17 +109,8 @@ export default function BookingView() {
                         key={r.id}
                         type="button"
                         className="group text-left"
-                        aria-label={`Book room ${r.room_number}`}
-                        onClick={() => {
-                            // Browsing is open to everyone, booking needs a login
-                            if (!user) {
-                                navigate('/login', { state: { from: location.pathname + location.search } })
-                                return
-                            }
-                            setError('')
-                            setMessage('')
-                            setBookingRoom(r)
-                        }}
+                        aria-label={`Room ${r.room_number}, ${euro(r.price_per_night)} a night`}
+                        onClick={() => setOpenRoom(r)}
                     >
                         <div className="overflow-hidden rounded-2xl">
                             <RoomArt type={r.type} seed={r.room_number}
@@ -166,21 +134,11 @@ export default function BookingView() {
                 ))}
             </div>
 
-            {bookingRoom && (
+            {openRoom && (
                 <BookingDialog
-                    room={bookingRoom}
-                    token={token}
+                    room={openRoom}
                     initial={{ check_in: search.check_in, check_out: search.check_out, guests: search.guests }}
-                    onClose={() => setBookingRoom(null)}
-                    onBooked={async (msg) => {
-                        setBookingRoom(null)
-                        setMessage(msg)
-                        try {
-                            await loadRooms(search)
-                        } catch (err) {
-                            setError((err as Error).message)
-                        }
-                    }}
+                    onClose={() => setOpenRoom(null)}
                 />
             )}
         </div>

@@ -7,6 +7,7 @@ import { LogoMark } from './components/Logo'
 import UserLoginView from './views/UserLoginView'
 import AdminView from './views/AdminView'
 import BookingView from './views/BookingView'
+import CheckoutView from './views/CheckoutView'
 import HomeView from './views/HomeView'
 import UserView from './views/UserView'
 
@@ -56,6 +57,7 @@ export default function App() {
                     <main className="flex-1">
                         <Routes>
                             <Route path="/booking" element={<BookingView />} />
+                            <Route path="/book/:roomId" element={<CheckoutView />} />
                             <Route path="/admin" element={<ProtectedRoute role="admin"><AdminView /></ProtectedRoute>} />
                             <Route path="/" element={<HomeView />} />
                             <Route path="/login" element={<UserLoginView />} />
